@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>BarberApp - Vidriera Interactiva</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #000; color: #fff; overflow: hidden; }
+
+    .feed-container {
+      height: 100dvh;
+      width: 100vw;
+      overflow-y: scroll;
+      scroll-snap-type: y mandatory;
+      scroll-behavior: smooth;
+    }
+    .feed-container::-webkit-scrollbar { display: none; }
+
+    .video-card {
+      position: relative;
+      height: 100dvh;
+      width: 100vw;
+      scroll-snap-align: start;
+      background: #111;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.1) 40%, rgba(0,0,0,0.45) 100%);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 20px;
+      pointer-events: none;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: auto;
+    }
+
+    .badge-pro {
+      background: #00e676;
+      color: #000;
+      font-weight: 800;
+      font-size: 12px;
+      padding: 6px 12px;
+      border-radius: 20px;
+      text-transform: uppercase;
+      box-shadow: 0 2px 10px rgba(0,230,118,0.4);
+    }
+
+    .btn-mute {
+      background: rgba(0,0,0,0.65);
+      border: 1px solid rgba(255,255,255,0.3);
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .bottom-info {
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .barber-name { font-size: 19px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
+    .cut-desc { font-size: 15px; color: #e0e0e0; }
+
+    .btn-whatsapp {
+      background: #25D366;
+      color: #000;
+      font-weight: 800;
+      font-size: 16px;
+      text-align: center;
+      text-decoration: none;
+      padding: 15px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 4px 15px rgba(37, 211, 102, 0.4);
+      transition: transform 0.15s;
+    }
+    .btn-whatsapp:active { transform: scale(0.97); }
+
+    .estado-pantalla {
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 30px;
+      gap: 15px;
+      color: #ccc;
+    }
+    .btn-admin-link {
+      background: #fff;
+      color: #000;
+      padding: 12px 20px;
+      border-radius: 10px;
+      text-decoration: none;
+      font-weight: 700;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="feed-container" id="feed">
+    <div class="estado-pantalla">⏳ Cargando vidriera de cortes...</div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://whvbppunpqjwcohsahfx.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_P9WsRdc4DwdNnprSZnfxCQ_g64rn_3c";
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let sonidoActivo = false;
+    const feed = document.getElementById("feed");
+
+    async function cargarCortes() {
+      const { data, error } = await db
+        .from("cortes")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        feed.innerHTML = `<div class="estado-pantalla">❌ Error al conectar: ${error.message}</div>`;
+        return;
+      }
+
+      if (!data || data.length === 0) {
+        feed.innerHTML = `
+          <div class="estado-pantalla">
+            <h2>💈 Vidriera vacía</h2>
+            <p>Todavía no hay videos publicados. Sube el primero desde el Panel del Barbero.</p>
+            <a href="admin.html" class="btn-admin-link">Ir al Panel de Subida</a>
+          </div>
+        `;
+        return;
+      }
+
+      renderizarFeed(data);
+    }
+
+    function renderizarFeed(lista) {
+      feed.innerHTML = lista.map(item => {
+        const telLimpio = item.telefono.replace(/\D/g, "");
+        const mensajeWsp = encodeURIComponent(
+          `¡Hola ${item.barberia}! Vi el video del corte "${item.corte}" (${item.precio}) en la app y quiero consultar por un turno.`
+        );
+        const linkWsp = `https://wa.me/${telLimpio}?text=${mensajeWsp}`;
+
+        return `
+          <div class="video-card">
+            <video src="${item.video_url}" loop muted playsinline preload="metadata"></video>
+            <div class="overlay">
+              <div class="top-bar">
+                ${item.es_pro && item.disponible_hoy 
+                  ? `<span class="badge-pro">⚡ Turnos Hoy</span>` 
+                  : `<span></span>`}
+                <button class="btn-mute" onclick="toggleSonido()">🔇 Activar Audio</button>
+              </div>
+              <div class="bottom-info">
+                <div class="barber-name">${item.barberia} ${item.es_pro ? '✔️' : ''}</div>
+                <div class="cut-desc">✂️ ${item.corte} • <strong>${item.precio}</strong></div>
+                <a href="${linkWsp}" target="_blank" class="btn-whatsapp" onclick="registrarClic(${item.id}, ${item.clics || 0})">
+                  📲 Pedir este corte por WhatsApp
+                </a>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      iniciarObservadorVideos();
+    }
+
+    function iniciarObservadorVideos() {
+      const videos = document.querySelectorAll("video");
+      const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            entry.target.play().catch(() => {});
+          } else {
+            entry.target.pause();
+            entry.target.currentTime = 0;
+          }
+        });
+      }, { threshold: 0.7 });
+
+      videos.forEach(video => observer.observe(video));
+    }
+
+    window.toggleSonido = function() {
+      sonidoActivo = !sonidoActivo;
+      document.querySelectorAll("video").forEach(v => v.muted = !sonidoActivo);
+      document.querySelectorAll(".btn-mute").forEach(b => {
+        b.innerText = sonidoActivo ? "🔊 Audio ON" : "🔇 Activar Audio";
+      });
+    };
+
+    window.registrarClic = async function(idCorte, clicsActuales) {
+      if (navigator.vibrate) navigator.vibrate(50);
+      await db.from("cortes").update({ clics: clicsActuales + 1 }).eq("id", idCorte);
+    };
+
+    cargarCortes();
+  </script>
+</body>
+</html>
