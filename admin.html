@@ -3,192 +3,314 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Panel del Barbero - Admin</title>
+  <title>Panel BarberApp - Administración</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-    body { background: #0d0d0d; color: #fff; padding: 20px; max-width: 500px; margin: 0 auto; }
+    body { background: #0f1115; color: #fff; padding: 20px; max-width: 500px; margin: 0 auto; }
     
-    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
-    h1 { font-size: 22px; }
-    .link-ver { color: #00e676; text-decoration: none; font-weight: 700; font-size: 14px; }
+    /* Pantalla de bloqueo con contraseña */
+    .login-screen {
+      min-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      gap: 16px;
+    }
+    .login-box {
+      background: #181b20;
+      padding: 28px 22px;
+      border-radius: 16px;
+      border: 1px solid #2a2e37;
+      width: 100%;
+    }
+    .login-box h2 { font-size: 20px; margin-bottom: 8px; }
+    .login-box p { font-size: 13px; color: #aaa; margin-bottom: 18px; }
 
-    .card { background: #1a1a1a; padding: 18px; border-radius: 14px; margin-bottom: 20px; border: 1px solid #2a2a2a; }
-    label { display: block; font-size: 13px; color: #aaa; margin-bottom: 6px; margin-top: 12px; }
-    input[type="text"], input[type="tel"], input[type="file"] {
-      width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #333;
-      background: #111; color: #fff; font-size: 15px;
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+    .header h1 { font-size: 20px; }
+    .header-actions { display: flex; gap: 12px; align-items: center; }
+    .link-ver { color: #00e676; text-decoration: none; font-size: 14px; font-weight: 600; }
+    .btn-logout { background: transparent; border: 1px solid #333; color: #aaa; padding: 5px 10px; border-radius: 8px; font-size: 12px; cursor: pointer; }
+
+    .card { background: #181b20; padding: 20px; border-radius: 16px; margin-bottom: 24px; border: 1px solid #2a2e37; }
+    .card h2 { font-size: 17px; margin-bottom: 16px; color: #fff; }
+
+    .form-group { margin-bottom: 14px; }
+    label { display: block; font-size: 13px; color: #aaa; margin-bottom: 6px; }
+    input[type="text"], input[type="tel"], input[type="password"], input[type="file"], select {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid #333;
+      background: #0f1115;
+      color: #fff;
+      font-size: 15px;
     }
 
-    .switch-row {
-      display: flex; justify-content: space-between; align-items: center;
-      margin-top: 16px; padding: 10px 0; border-top: 1px solid #2a2a2a;
+    .btn-submit {
+      width: 100%;
+      padding: 15px;
+      background: #00e676;
+      color: #000;
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
     }
-    input[type="checkbox"] { width: 22px; height: 22px; accent-color: #00e676; }
+    .btn-submit:disabled { opacity: 0.5; cursor: not-allowed; }
 
-    .btn-subir {
-      width: 100%; background: #00e676; color: #000; font-weight: 800; font-size: 16px;
-      border: none; padding: 14px; border-radius: 12px; margin-top: 18px; cursor: pointer;
-    }
-    .btn-subir:disabled { background: #444; color: #888; }
+    #estado { margin-top: 12px; font-size: 14px; text-align: center; font-weight: 600; }
 
-    .estado { margin-top: 12px; font-size: 14px; text-align: center; color: #00e676; }
+    .item-publicado {
+      background: #181b20;
+      padding: 15px;
+      border-radius: 12px;
+      margin-bottom: 12px;
+      border: 1px solid #2a2e37;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .item-info h3 { font-size: 15px; margin-bottom: 4px; }
+    .item-info p { font-size: 13px; color: #aaa; }
+    .clics-badge { color: #00e676; font-weight: 700; font-size: 13px; margin-top: 4px; display: inline-block; }
+    .music-tag { color: #70a1ff; font-size: 12px; margin-left: 6px; }
 
-    .item-lista {
-      background: #161616; padding: 14px; border-radius: 12px; margin-bottom: 12px;
-      border: 1px solid #262626; display: flex; flex-direction: column; gap: 8px;
+    .btn-delete {
+      background: #ff3b30;
+      color: #fff;
+      border: none;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
     }
-    .item-top { display: flex; justify-content: space-between; align-items: center; }
-    .stats { font-size: 13px; color: #00e676; font-weight: 700; }
-    .acciones { display: flex; gap: 8px; margin-top: 6px; }
-    .btn-mini {
-      flex: 1; padding: 8px; border-radius: 8px; border: none; font-weight: 700; font-size: 12px; cursor: pointer;
-    }
-    .btn-turno { background: #2979ff; color: #fff; }
-    .btn-borrar { background: #ff1744; color: #fff; }
+
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
 
-  <header>
-    <h1>💈 Panel BarberApp</h1>
-    <a href="index.html" class="link-ver">Ver Vidriera ↗</a>
-  </header>
-
-  <div class="card">
-    <h2>Subir Nuevo Corte / Publicidad</h2>
-    <form id="formSubida">
-      <label>Nombre de la Barbería</label>
-      <input type="text" id="barberia" placeholder="Ej: Barbería El Rey - Glew" required />
-
-      <label>WhatsApp (con código país, sin +)</label>
-      <input type="tel" id="telefono" placeholder="Ej: 5491123456789" required />
-
-      <label>Nombre del Corte o Promo</label>
-      <input type="text" id="corte" placeholder="Ej: Mid Fade + Barba" required />
-
-      <label>Precio</label>
-      <input type="text" id="precio" placeholder="Ej: $8.500" required />
-
-      <label>Video vertical (.mp4 / .mov - máx 20MB)</label>
-      <input type="file" id="archivoVideo" accept="video/*" required />
-
-      <div class="switch-row">
-        <span>⚡ Mostrar cartel "Turnos Hoy"</span>
-        <input type="checkbox" id="disponibleHoy" checked />
+  <!-- PANTALLA DE CONTRASEÑA -->
+  <div id="pantallaLogin" class="login-screen">
+    <div class="login-box">
+      <h2>🔒 Acceso Restringido</h2>
+      <p>Ingresa la clave de administrador para gestionar los videos de BarberApp.</p>
+      <div class="form-group">
+        <input type="password" id="inputClave" placeholder="Escribe la contraseña..." onkeyup="if(event.key==='Enter') verificarClave()" />
       </div>
-
-      <button type="submit" class="btn-subir" id="btnSubmit">🚀 Publicar en la App</button>
-      <div class="estado" id="estadoTexto"></div>
-    </form>
+      <button class="btn-submit" onclick="verificarClave()">Entrar al Panel</button>
+      <p id="errorClave" style="color: #ff453a; margin-top: 10px; font-size: 13px;"></p>
+    </div>
   </div>
 
-  <h2 style="margin-bottom: 12px; font-size: 18px;">📊 Videos Publicados y Métricas</h2>
-  <div id="listaCortes">Cargando publicaciones...</div>
+  <!-- CONTENIDO DEL PANEL (OCULTO HASTA INGRESAR CLAVE) -->
+  <div id="panelPrincipal" class="hidden">
+    <div class="header">
+      <h1>💈 Panel BarberApp</h1>
+      <div class="header-actions">
+        <a href="index.html" class="link-ver">Ver Vidriera ↗</a>
+        <button class="btn-logout" onclick="cerrarSesion()">Salir</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Subir Nuevo Corte / Publicidad</h2>
+      <form id="formSubida">
+        <div class="form-group">
+          <label>Nombre de la Barbería</label>
+          <input type="text" id="barberia" placeholder="Ej: Barbería El Rey - Glew" required />
+        </div>
+
+        <div class="form-group">
+          <label>WhatsApp (con código país, sin +)</label>
+          <input type="tel" id="telefono" placeholder="Ej: 5491123456789" required />
+        </div>
+
+        <div class="form-group">
+          <label>Nombre del Corte o Promo</label>
+          <input type="text" id="corte" placeholder="Ej: Mid Fade + Barba" required />
+        </div>
+
+        <div class="form-group">
+          <label>Precio</label>
+          <input type="text" id="precio" placeholder="Ej: $8.500" required />
+        </div>
+
+        <div class="form-group">
+          <label>Música de fondo para el video</label>
+          <select id="musica">
+            <option value="original">🎙️ Usar sonido original del video</option>
+            <option value="trap">🔥 Base Trap Urbano (automática)</option>
+            <option value="reggaeton">🌴 Ritmo Urbano / Reggaetón (automático)</option>
+            <option value="lofi">🎧 Chill Lo-Fi suave (automático)</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Video vertical (.mp4 / .mov - máx 20MB)</label>
+          <input type="file" id="archivoVideo" accept="video/mp4,video/quicktime,video/*" required />
+        </div>
+
+        <button type="submit" class="btn-submit" id="btnPublicar">🚀 Publicar en la App</button>
+        <div id="estado"></div>
+      </form>
+    </div>
+
+    <h2 style="font-size: 17px; margin-bottom: 12px;">Videos Publicados y Métricas</h2>
+    <div id="listaPublicados">
+      <p style="color: #aaa; font-size: 14px;">Cargando publicaciones...</p>
+    </div>
+  </div>
 
   <script>
+    // === CONFIGURACIÓN DE CONTRASEÑA DE ADMINISTRADOR ===
+    // Puedes cambiar "danigroup2026" por la clave que tú prefieras
+    const CLAVE_ADMIN = "danigroup2026";
+
     const SUPABASE_URL = "https://whvbppunpqjwcohsahfx.supabase.co";
     const SUPABASE_KEY = "sb_publishable_P9WsRdc4DwdNnprSZnfxCQ_g64rn_3c";
-    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    // Control de acceso
+    function comprobarSesion() {
+      if (sessionStorage.getItem("barber_auth") === "ok") {
+        document.getElementById("pantallaLogin").classList.add("hidden");
+        document.getElementById("panelPrincipal").classList.remove("hidden");
+        cargarLista();
+      }
+    }
+
+    window.verificarClave = function() {
+      const ingresada = document.getElementById("inputClave").value.trim();
+      if (ingresada === CLAVE_ADMIN) {
+        sessionStorage.setItem("barber_auth", "ok");
+        document.getElementById("errorClave").innerText = "";
+        comprobarSesion();
+      } else {
+        document.getElementById("errorClave").innerText = "❌ Contraseña incorrecta.";
+        if (navigator.vibrate) navigator.vibrate(200);
+      }
+    };
+
+    window.cerrarSesion = function() {
+      sessionStorage.removeItem("barber_auth");
+      location.reload();
+    };
 
     const form = document.getElementById("formSubida");
-    const estadoTexto = document.getElementById("estadoTexto");
-    const btnSubmit = document.getElementById("btnSubmit");
+    const estado = document.getElementById("estado");
+    const btnPublicar = document.getElementById("btnPublicar");
+    const listaPublicados = document.getElementById("listaPublicados");
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const archivo = document.getElementById("archivoVideo").files[0];
-      if (!archivo) return;
+      const file = document.getElementById("archivoVideo").files[0];
+      if (!file) return;
 
-      btnSubmit.disabled = true;
-      estadoTexto.innerText = "⏳ Subiendo video a la nube... (no cierres esta pantalla)";
+      if (file.size > 25 * 1024 * 1024) {
+        estado.style.color = "#ff453a";
+        estado.innerText = "❌ El video supera los 25MB. Recórtalo un poco para que cargue rápido.";
+        return;
+      }
+
+      btnPublicar.disabled = true;
+      estado.style.color = "#ffd60a";
+      estado.innerText = "⏳ Subiendo video a la nube... (no cierres esta ventana)";
 
       try {
-        // 1. Subir archivo al bucket 'videos'
-        const nombreUnico = `${Date.now()}_${archivo.name.replace(/[^a-zA-Z0-9.]/g, "_")}`;
-        const { error: uploadError } = await db.storage
+        const ext = file.name.split(".").pop() || "mp4";
+        const nombreArchivo = `corte_${Date.now()}.${ext}`;
+
+        const { error: uploadError } = await supabaseClient.storage
           .from("videos")
-          .upload(nombreUnico, archivo, { cacheControl: "3600", upsert: false });
+          .upload(nombreArchivo, file, { contentType: file.type });
 
         if (uploadError) throw uploadError;
 
-        // 2. Obtener URL pública del video
-        const { data: urlData } = db.storage.from("videos").getPublicUrl(nombreUnico);
-        const videoUrl = urlData.publicUrl;
+        const { data: urlData } = supabaseClient.storage
+          .from("videos")
+          .getPublicUrl(nombreArchivo);
 
-        // 3. Guardar datos en la tabla 'cortes'
-        const { error: dbError } = await db.from("cortes").insert([{
+        const musicaElegida = document.getElementById("musica").value;
+        const tituloCorte = document.getElementById("corte").value.trim();
+        const corteConEtiqueta = musicaElegida !== "original"
+          ? `${tituloCorte} [MUSICA:${musicaElegida}]`
+          : tituloCorte;
+
+        const nuevoRegistro = {
           barberia: document.getElementById("barberia").value.trim(),
-          telefono: document.getElementById("telefono").value.trim(),
-          corte: document.getElementById("corte").value.trim(),
+          telefono: document.getElementById("telefono").value.replace(/\D/g, ""),
+          corte: corteConEtiqueta,
           precio: document.getElementById("precio").value.trim(),
           es_pro: true,
-          disponible_hoy: document.getElementById("disponibleHoy").checked,
-          video_url: videoUrl,
+          disponible_hoy: false,
+          video_url: urlData.publicUrl,
           clics: 0
-        }]);
+        };
+
+        const { error: dbError } = await supabaseClient
+          .from("cortes")
+          .insert([nuevoRegistro]);
 
         if (dbError) throw dbError;
 
-        estadoTexto.innerText = "✅ ¡Video publicado con éxito!";
+        estado.style.color = "#00e676";
+        estado.innerText = "✅ ¡Publicado con éxito! Ya se ve en la app.";
         form.reset();
-        cargarListaAdmin();
+        cargarLista();
+
       } catch (err) {
-        estadoTexto.innerText = "❌ Error: " + err.message;
+        console.error(err);
+        estado.style.color = "#ff453a";
+        estado.innerText = "❌ Error al subir: " + (err.message || "Verifica tu conexión");
       } finally {
-        btnSubmit.disabled = false;
+        btnPublicar.disabled = false;
       }
     });
 
-    async function cargarListaAdmin() {
-      const contenedor = document.getElementById("listaCortes");
-      const { data, error } = await db
+    async function cargarLista() {
+      const { data, error } = await supabaseClient
         .from("cortes")
         .select("*")
         .order("created_at", { ascending: false });
 
-      if (error || !data) {
-        contenedor.innerHTML = "Error al cargar lista.";
+      if (error || !data || data.length === 0) {
+        listaPublicados.innerHTML = `<p style="color: #777; font-size: 14px;">Aún no hay videos publicados.</p>`;
         return;
       }
 
-      if (data.length === 0) {
-        contenedor.innerHTML = "<p style='color:#777'>Aún no has subido videos.</p>";
-        return;
-      }
+      listaPublicados.innerHTML = data.map(item => {
+        const matchMusica = item.corte.match(/\[MUSICA:(trap|reggaeton|lofi)\]/i);
+        const nombreLimpio = item.corte.replace(/\s*\[MUSICA:(trap|reggaeton|lofi|original)\]/gi, "").trim();
+        const etiquetaMusica = matchMusica ? `🎵 ${matchMusica[1].toUpperCase()}` : "🎙️ Original";
 
-      contenedor.innerHTML = data.map(item => `
-        <div class="item-lista">
-          <div class="item-top">
-            <strong>${item.barberia}</strong>
-            <span class="stats">📲 ${item.clics || 0} clics a WhatsApp</span>
+        return `
+          <div class="item-publicado">
+            <div class="item-info">
+              <h3>${item.barberia}</h3>
+              <p>${nombreLimpio} (${item.precio}) <span class="music-tag">${etiquetaMusica}</span></p>
+              <span class="clics-badge">📲 ${item.clics || 0} clics a WhatsApp</span>
+            </div>
+            <button class="btn-delete" onclick="eliminarCorte(${item.id})">🗑️ Eliminar</button>
           </div>
-          <div style="font-size:14px; color:#ccc;">✂️ ${item.corte} (${item.precio})</div>
-          <div style="font-size:12px; color:${item.disponible_hoy ? '#00e676' : '#888'};">
-            Estado: ${item.disponible_hoy ? '⚡ Turnos Hoy ACTIVADO' : '⏸️ Sin cartel de turnos'}
-          </div>
-          <div class="acciones">
-            <button class="btn-mini btn-turno" onclick="cambiarTurno(${item.id}, ${!item.disponible_hoy})">
-              ${item.disponible_hoy ? 'Apagar Turnos Hoy' : 'Activar Turnos Hoy'}
-            </button>
-            <button class="btn-mini btn-borrar" onclick="borrarCorte(${item.id})">🗑️ Eliminar</button>
-          </div>
-        </div>
-      `).join("");
+        `;
+      }).join("");
     }
 
-    window.cambiarTurno = async function(id, nuevoEstado) {
-      await db.from("cortes").update({ disponible_hoy: nuevoEstado }).eq("id", id);
-      cargarListaAdmin();
-    };
-
-    window.borrarCorte = async function(id) {
+    window.eliminarCorte = async function(id) {
       if (!confirm("¿Seguro que quieres borrar este video?")) return;
-      await db.from("cortes").delete().eq("id", id);
-      cargarListaAdmin();
+      await supabaseClient.from("cortes").delete().eq("id", id);
+      cargarLista();
     };
 
-    cargarListaAdmin();
+    comprobarSesion();
   </script>
 </body>
 </html>

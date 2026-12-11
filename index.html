@@ -53,24 +53,26 @@
       pointer-events: auto;
     }
 
-    .badge-pro {
-      background: #00e676;
-      color: #000;
-      font-weight: 800;
-      font-size: 12px;
+    .music-pill {
+      background: rgba(0,0,0,0.55);
+      border: 1px solid rgba(255,255,255,0.2);
+      color: #eee;
       padding: 6px 12px;
       border-radius: 20px;
-      text-transform: uppercase;
-      box-shadow: 0 2px 10px rgba(0,230,118,0.4);
+      font-size: 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
 
     .btn-mute {
       background: rgba(0,0,0,0.65);
-      border: 1px solid rgba(255,255,255,0.3);
+      border: 1px solid rgba(255,255,255,0.35);
       color: #fff;
       padding: 8px 14px;
       border-radius: 20px;
       font-size: 13px;
+      font-weight: 600;
       cursor: pointer;
     }
 
@@ -79,10 +81,10 @@
       display: flex;
       flex-direction: column;
       gap: 12px;
-      margin-bottom: 18px;
+      margin-bottom: 15px;
     }
 
-    .barber-name { font-size: 19px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
+    .barber-name { font-size: 19px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
     .cut-desc { font-size: 15px; color: #e0e0e0; }
 
     .btn-whatsapp {
@@ -93,7 +95,7 @@
       text-align: center;
       text-decoration: none;
       padding: 15px;
-      border-radius: 14px;
+      border-radius: 12px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -103,7 +105,7 @@
     }
     .btn-whatsapp:active { transform: scale(0.97); }
 
-    .estado-pantalla {
+    .empty-state {
       height: 100dvh;
       display: flex;
       flex-direction: column;
@@ -112,15 +114,16 @@
       text-align: center;
       padding: 30px;
       gap: 15px;
-      color: #ccc;
     }
-    .btn-admin-link {
+    .empty-state h2 { font-size: 22px; }
+    .empty-state p { color: #aaa; font-size: 15px; max-width: 300px; }
+    .btn-admin {
       background: #fff;
       color: #000;
-      padding: 12px 20px;
-      border-radius: 10px;
       text-decoration: none;
       font-weight: 700;
+      padding: 12px 24px;
+      border-radius: 10px;
       margin-top: 10px;
     }
   </style>
@@ -128,65 +131,159 @@
 <body>
 
   <div class="feed-container" id="feed">
-    <div class="estado-pantalla">⏳ Cargando vidriera de cortes...</div>
+    <div class="empty-state">
+      <p>⏳ Cargando vidriera de cortes...</p>
+    </div>
   </div>
 
   <script>
     const SUPABASE_URL = "https://whvbppunpqjwcohsahfx.supabase.co";
     const SUPABASE_KEY = "sb_publishable_P9WsRdc4DwdNnprSZnfxCQ_g64rn_3c";
-    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
     let sonidoActivo = false;
+    let audioCtx = null;
+    let beatInterval = null;
+    let pistaActual = "original";
     const feed = document.getElementById("feed");
 
-    async function cargarCortes() {
-      const { data, error } = await db
+    // Generador de bases musicales sintetizadas (sin depender de enlaces externos caídos)
+    const PISTAS_INFO = {
+      "original": { label: "🎙️ Audio Original", bpm: 0 },
+      "trap": { label: "🔥 Base Trap Urbano", bpm: 130 },
+      "reggaeton": { label: "🌴 Ritmo Urbano", bpm: 96 },
+      "lofi": { label: "🎧 Chill Lo-Fi", bpm: 80 }
+    };
+
+    function detenerMusica() {
+      if (beatInterval) {
+        clearInterval(beatInterval);
+        beatInterval = null;
+      }
+    }
+
+    function iniciarMusicaSintetica(estilo) {
+      detenerMusica();
+      if (!sonidoActivo || !estilo || estilo === "original") return;
+
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+
+        const info = PISTAS_INFO[estilo] || PISTAS_INFO["trap"];
+        const stepMs = (60 / info.bpm / 2) * 1000;
+        let step = 0;
+
+        beatInterval = setInterval(() => {
+          if (!sonidoActivo || document.hidden) return;
+          const now = audioCtx.currentTime;
+
+          // Bombo (Kick)
+          const esKick = (estilo === "trap" && (step % 8 === 0 || step % 8 === 3 || step % 8 === 6)) ||
+                         (estilo === "reggaeton" && (step % 4 === 0)) ||
+                         (estilo === "lofi" && (step % 8 === 0 || step % 8 === 5));
+
+          if (esKick) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(130, now);
+            osc.frequency.exponentialRampToValueAtTime(38, now + 0.14);
+            gain.gain.setValueAtTime(0.32, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.16);
+          }
+
+          // Caja / Snare
+          const esSnare = (estilo === "trap" && step % 8 === 4) ||
+                          (estilo === "reggaeton" && (step % 8 === 3 || step % 8 === 6)) ||
+                          (estilo === "lofi" && (step % 8 === 2 || step % 8 === 6));
+
+          if (esSnare) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(220, now);
+            osc.frequency.exponentialRampToValueAtTime(90, now + 0.09);
+            gain.gain.setValueAtTime(0.18, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.1);
+          }
+
+          // Hi-hat suave
+          if (step % 2 === 0 || (estilo === "trap" && step % 8 === 7)) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = "square";
+            osc.frequency.setValueAtTime(6500, now);
+            gain.gain.setValueAtTime(0.025, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.03);
+          }
+
+          step = (step + 1) % 16;
+        }, stepMs);
+      } catch (e) {}
+    }
+
+    function extraerEstiloMusica(textoCorte) {
+      const match = textoCorte.match(/\[MUSICA:(trap|reggaeton|lofi|original)\]/i);
+      return match ? match[1].toLowerCase() : "original";
+    }
+
+    function limpiarTextoCorte(textoCorte) {
+      return textoCorte.replace(/\s*\[MUSICA:(trap|reggaeton|lofi|original)\]/gi, "").trim();
+    }
+
+    async function cargarVidriera() {
+      const { data, error } = await supabaseClient
         .from("cortes")
         .select("*")
         .order("created_at", { ascending: false });
 
-      if (error) {
-        feed.innerHTML = `<div class="estado-pantalla">❌ Error al conectar: ${error.message}</div>`;
-        return;
-      }
-
-      if (!data || data.length === 0) {
+      if (error || !data || data.length === 0) {
         feed.innerHTML = `
-          <div class="estado-pantalla">
+          <div class="empty-state">
             <h2>💈 Vidriera vacía</h2>
             <p>Todavía no hay videos publicados. Sube el primero desde el Panel del Barbero.</p>
-            <a href="admin.html" class="btn-admin-link">Ir al Panel de Subida</a>
+            <a href="admin.html" class="btn-admin">Ir al Panel de Subida</a>
           </div>
         `;
         return;
       }
 
-      renderizarFeed(data);
-    }
+      feed.innerHTML = data.map(item => {
+        const estiloMusica = extraerEstiloMusica(item.corte);
+        const nombreCorteLimpio = limpiarTextoCorte(item.corte);
+        const infoMusica = PISTAS_INFO[estiloMusica] || PISTAS_INFO["original"];
 
-    function renderizarFeed(lista) {
-      feed.innerHTML = lista.map(item => {
-        const telLimpio = item.telefono.replace(/\D/g, "");
         const mensajeWsp = encodeURIComponent(
-          `¡Hola ${item.barberia}! Vi el video del corte "${item.corte}" (${item.precio}) en la app y quiero consultar por un turno.`
+          `¡Hola ${item.barberia}! Vi el video de "${nombreCorteLimpio}" (${item.precio}) en la app y quiero hacerte una consulta.`
         );
-        const linkWsp = `https://wa.me/${telLimpio}?text=${mensajeWsp}`;
+        const linkWsp = `https://wa.me/${item.telefono}?text=${mensajeWsp}`;
 
         return `
-          <div class="video-card">
+          <div class="video-card" data-musica="${estiloMusica}">
             <video src="${item.video_url}" loop muted playsinline preload="metadata"></video>
             <div class="overlay">
               <div class="top-bar">
-                ${item.es_pro && item.disponible_hoy 
-                  ? `<span class="badge-pro">⚡ Turnos Hoy</span>` 
-                  : `<span></span>`}
+                <span class="music-pill">${infoMusica.label}</span>
                 <button class="btn-mute" onclick="toggleSonido()">🔇 Activar Audio</button>
               </div>
               <div class="bottom-info">
-                <div class="barber-name">${item.barberia} ${item.es_pro ? '✔️' : ''}</div>
-                <div class="cut-desc">✂️ ${item.corte} • <strong>${item.precio}</strong></div>
+                <div class="barber-name">${item.barberia} ✔️</div>
+                <div class="cut-desc">✂️ ${nombreCorteLimpio} • <strong>${item.precio}</strong></div>
                 <a href="${linkWsp}" target="_blank" class="btn-whatsapp" onclick="registrarClic(${item.id}, ${item.clics || 0})">
-                  📲 Pedir este corte por WhatsApp
+                  📲 Contactar por WhatsApp
                 </a>
               </div>
             </div>
@@ -198,35 +295,69 @@
     }
 
     function iniciarObservadorVideos() {
-      const videos = document.querySelectorAll("video");
+      const cards = document.querySelectorAll(".video-card");
       const observer = new IntersectionObserver((entries) => {
         entries.forEach(entry => {
+          const video = entry.target.querySelector("video");
+          const estilo = entry.target.getAttribute("data-musica") || "original";
+
           if (entry.isIntersecting) {
-            entry.target.play().catch(() => {});
+            pistaActual = estilo;
+            video.muted = !sonidoActivo || (estilo !== "original");
+            video.play().catch(() => {});
+            if (sonidoActivo) {
+              if (estilo !== "original") iniciarMusicaSintetica(estilo);
+              else detenerMusica();
+            }
           } else {
-            entry.target.pause();
-            entry.target.currentTime = 0;
+            video.pause();
+            video.currentTime = 0;
           }
         });
       }, { threshold: 0.7 });
 
-      videos.forEach(video => observer.observe(video));
+      cards.forEach(card => observer.observe(card));
     }
 
     window.toggleSonido = function() {
       sonidoActivo = !sonidoActivo;
-      document.querySelectorAll("video").forEach(v => v.muted = !sonidoActivo);
       document.querySelectorAll(".btn-mute").forEach(b => {
         b.innerText = sonidoActivo ? "🔊 Audio ON" : "🔇 Activar Audio";
       });
+
+      const cards = document.querySelectorAll(".video-card");
+      cards.forEach(card => {
+        const rect = card.getBoundingClientRect();
+        const visible = rect.top >= -50 && rect.top <= 50;
+        const video = card.querySelector("video");
+        const estilo = card.getAttribute("data-musica") || "original";
+
+        if (visible) {
+          video.muted = !sonidoActivo || (estilo !== "original");
+          if (sonidoActivo && estilo !== "original") {
+            iniciarMusicaSintetica(estilo);
+          } else {
+            detenerMusica();
+          }
+        } else {
+          video.muted = true;
+        }
+      });
     };
 
-    window.registrarClic = async function(idCorte, clicsActuales) {
+    window.registrarClic = async function(id, clicsActuales) {
       if (navigator.vibrate) navigator.vibrate(50);
-      await db.from("cortes").update({ clics: clicsActuales + 1 }).eq("id", idCorte);
+      await supabaseClient
+        .from("cortes")
+        .update({ clics: clicsActuales + 1 })
+        .eq("id", id);
     };
 
-    cargarCortes();
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) detenerMusica();
+    });
+
+    cargarVidriera();
   </script>
 </body>
 </html>
